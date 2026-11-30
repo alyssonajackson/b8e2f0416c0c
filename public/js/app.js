@@ -101,14 +101,31 @@ const updateEmployee = function (id, data) {
     data: JSON.stringify(data)
   });
 };
+// Server-side check only, nothing is saved (same rules as create and update)
+const validateEmployee = function (data) {
+  return $.ajax({
+    url: '/api/employees/validate',
+    method: 'POST',
+    contentType: 'application/json',
+    data: JSON.stringify(data)
+  });
+};
 
 // New: header button and empty-state button → empty form
 $(document).on('click', '.btn-new', function () { openForm(); });
 
-// Edit: fetch fresh data → open the filled form
+// Edit: fetch fresh data, then open the filled form
+const openEdit = function (id) {
+  $.getJSON('/api/employees/' + id).done(openForm).fail(loadList);  // 404: someone deleted it
+};
+
 tbody.on('click', '.btn-edit', function () {
-  const id = $(this).closest('tr').attr('data-id');
-  $.getJSON('/api/employees/' + id).done(openForm).fail(loadList);  // 404 → someone deleted it
+  openEdit($(this).closest('tr').attr('data-id'));
+});
+
+// The "Editar" link also sets #editar/<id>; clear it on close so a reload doesn't reopen the form
+employeeModalEl.addEventListener('hidden.bs.modal', function () {
+  history.replaceState(null, '', location.pathname);
 });
 
 // ---- Delete (spec 3.4): confirm in a modal naming the employee, then reload the list ----
@@ -140,7 +157,12 @@ $('#delete-confirm').on('click', function () {
     });
 });
 
-// Save: same success/error handling for create and update
+// ---- Save (spec 3.1, 3.3): form -> server check -> confirmation modal -> save ----
+const confirmTmpl = $.templates('#tmpl-employee-confirm');
+const confirmModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('confirmModal'));
+let pending = null;   // { id, data } that passed the check, waiting for "Confirmar"
+
+// Step 1: submit only validates; valid data goes to the confirmation modal
 $form.on('submit', function (e) {
   e.preventDefault();
   clearErrors();
@@ -150,21 +172,40 @@ $form.on('submit', function (e) {
   delete data.id;   // id goes in the URL, not the body
 
   const $btn = $form.find('[type="submit"]').prop('disabled', true);
-  const request = id ? updateEmployee(id, data) : createEmployee(data);
+  validateEmployee(data)
+    .done(function () {
+      pending = { id: id, data: data };
+      const summary = $.extend({ _id: id, days: $('#f-days').text(), hours: $('#f-hours').text() }, data);
+      $('#confirm-content').html(confirmTmpl.render(summary));
+      employeeModal.hide();
+      confirmModal.show();
+    })
+    .fail(function (xhr) { showErrors(xhr.responseJSON || {}); })
+    .always(function () { $btn.prop('disabled', false); });
+});
+
+// Step 2: "Confirmar" saves, reloads the table behind the modal, then closes it
+// ("Voltar" needs no code: data-bs-toggle in the markup reopens the filled form)
+$('#confirm-save').on('click', function () {
+  const $btn = $(this).prop('disabled', true);
+  const request = pending.id ? updateEmployee(pending.id, pending.data) : createEmployee(pending.data);
 
   request
     .done(function () {
-      // Reload the table behind the form, then close it → the updated list is already there
-      loadList().always(function () {
-        employeeModal.hide();
-      });
+      loadList().always(function () { confirmModal.hide(); });
     })
-    .fail(function (xhr) {
+    .fail(function (xhr) {   // e.g. the employee was deleted elsewhere meanwhile
+      confirmModal.hide();
+      employeeModal.show();
       showErrors(xhr.responseJSON || {});
-      $btn.prop('disabled', false);
-    });
+    })
+    .always(function () { $btn.prop('disabled', false); });
 });
 
 jQuery(document).ready(function(){
   loadList();
+
+  // "Editar" link opened in a new tab
+  const editHash = location.hash.match(/^#editar\/(\w+)$/);
+  if (editHash) openEdit(editHash[1]);
 });

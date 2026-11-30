@@ -44,10 +44,13 @@ router.post('/', async (req, res) => {
 	res.status(201).json(employee);
 });
 
-
-router.get('/meta', async (req, res) => {
-	res.json({ periodicities: Employee.PERIODICITIES });
+// Validates without saving: the form calls it before the confirmation modal (spec 3.1, 3.3).
+// Expects all fields (the form always sends them), so it serves both create and edit.
+router.post('/validate', async (req, res) => {
+	await new Employee(pickFields(req.body)).validate();
+	res.status(204).end();
 });
+
 
 // Validates every row without saving (uses the schema rules).
 // Returns the valid documents and, for each bad row, its CSV line (line 1 = header) and messages.
@@ -85,7 +88,7 @@ router.post('/import', async (req, res) => {
 	res.status(201).json({ inserted: docs.length });
 });
 
-// Keep /:id routes below /meta so "meta" isn't treated as an id
+// Keep /:id routes below the fixed paths (/validate, /import) so they aren't treated as an id
 router.get('/:id', (req, res) => {
 	res.json(req.employee);
 });

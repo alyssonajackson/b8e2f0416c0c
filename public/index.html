@@ -100,7 +100,7 @@
 							<i class="bi bi-three-dots-vertical"></i>
 						</button>
 						<ul class="dropdown-menu dropdown-menu-end">
-							<li><a class="dropdown-item btn-edit" href="javascript:void(0)"><i class="bi bi-pencil me-2"></i>Editar</a></li>
+							<li><a class="dropdown-item btn-edit" href="#editar/{{>_id}}"><i class="bi bi-pencil me-2"></i>Editar</a></li>
 							<li><hr class="dropdown-divider"></li>
 							<li><a class="dropdown-item text-danger btn-delete" href="javascript:void(0)"><i class="bi bi-trash me-2"></i>Excluir</a></li>
 						</ul>
@@ -135,6 +135,46 @@
 				{{/if}}
 				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
 			</div>
+		</script>
+
+		<!-- Create/edit confirmation (spec 3.1, 3.3): opens after the form data passed validation -->
+		<div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalTitle" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<div class="modal-content">
+					<div class="modal-body" id="confirm-content"></div>
+					<div class="modal-footer border-0 pt-0">
+						<button type="button" class="btn btn-outline-secondary" data-bs-target="#employeeModal" data-bs-toggle="modal">Voltar</button>
+						<button type="button" class="btn btn-primary" id="confirm-save">Confirmar</button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Data = the form fields, plus the two calculated texts shown in the form (days, hours) -->
+		<script id="tmpl-employee-confirm" type="text/x-jsrender">
+			<h2 class="h5 mb-3" id="confirmModalTitle">{{if _id}}Confirmar alterações?{{else}}Confirmar cadastro?{{/if}}</h2>
+			<dl class="row mb-0">
+				<dt class="col-5">Nome</dt>
+				<dd class="col-7">{{>name}}</dd>
+				<dt class="col-5">Admissão</dt>
+				<dd class="col-7">{{>~date(admissionDate)}}</dd>
+				<dt class="col-5">Demissão</dt>
+				<dd class="col-7">
+					{{if dismissalDate}}
+						{{>~date(dismissalDate)}}
+						<div class="small text-body-secondary">{{>days}}</div>
+					{{else}}
+						Ainda ativo
+					{{/if}}
+				</dd>
+				<dt class="col-5">Expediente</dt>
+				<dd class="col-7">
+					{{>workStart}}&nbsp;&mdash;&nbsp;{{>workEnd}}
+					<div class="small text-body-secondary">{{>hours}}</div>
+				</dd>
+				<dt class="col-5">Fechamento</dt>
+				<dd class="col-7 mb-0">{{>closingPeriodicity}}</dd>
+			</dl>
 		</script>
 
 		<!-- Delete confirmation (spec 3.4): app.js fills the name and the target id -->
