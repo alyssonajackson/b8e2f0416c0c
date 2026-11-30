@@ -13,7 +13,11 @@
 		<div class="container py-5">
 
 			<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-				<h1 class="mb-0">Funcionários</h1>
+				<h1 class="mb-0">
+					Funcionários
+					<!-- Total, set by loadList(); Bootstrap hides the badge while it is empty -->
+					<span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis fs-6 align-middle" id="employee-count"></span>
+				</h1>
 
 				<div class="d-flex gap-2">
 					<div class="btn-group">
@@ -48,12 +52,13 @@
 			<div id="import-result"></div>
 
       <div class="position-relative">
-        <table class="table">
+        <div class="table-responsive">
+        <table class="table table-hover align-middle">
           <thead>
             <tr>
-              <th><button type="button" class="btn btn-link p-0 text-reset text-decoration-none fw-bold btn-sort" data-sort="name">Nome<i class="bi ms-1 bi-chevron-expand text-body-tertiary"></i></button></th>
-              <th><button type="button" class="btn btn-link p-0 text-reset text-decoration-none fw-bold btn-sort" data-sort="admissionDate">Permanência<i class="bi ms-1 bi-caret-up-fill"></i></button></th>
-              <th>Expediente</th>
+              <th><button type="button" class="btn btn-link p-0 text-reset text-decoration-none fw-bold text-nowrap btn-sort" data-sort="name">Nome<i class="bi ms-1 bi-chevron-expand text-body-tertiary"></i></button></th>
+              <th><button type="button" class="btn btn-link p-0 text-reset text-decoration-none fw-bold text-nowrap btn-sort" data-sort="admissionDate">Permanência<i class="bi ms-1 bi-caret-up-fill"></i></button></th>
+              <th class="d-none d-md-table-cell">Expediente</th>   <!-- not required in the list (spec 3.2): hidden below 768px -->
               <th>Fechamento</th>
               <th></th>
             </tr>
@@ -62,6 +67,7 @@
             <tr><td colspan="5" class="text-center text-body-secondary">Carregando...</td></tr>
           </tbody>
         </table>
+        </div>
 
         <!-- Busy overlay: shown by app.js while AJAX requests run -->
         <div id="list-busy" class="d-none position-absolute top-0 start-0 w-100 h-100 align-items-center justify-content-center bg-body bg-opacity-75">
@@ -76,35 +82,30 @@
     <script id="tmpl-employee-row" type="text/x-jsrender">
       <tr data-id="{{>_id}}" data-name="{{>name}}">
 				<td>
-					{{>name}}
+					<a href="#editar/{{>_id}}" class="btn-edit link-underline link-underline-opacity-0 link-underline-opacity-100-hover" title="Editar">{{>name}}</a>
 					{{if dismissalDate}}
 						<span class="badge rounded-pill bg-danger-subtle text-danger-emphasis ms-1">Desligado</span>
 					{{/if}}
 				</td>
 				<td>
-					<time datetime="{{>~iso(admissionDate)}}">{{>~date(admissionDate)}}</time>
-					{{if dismissalDate}}
-						<small class="text-secondary">
-							<span aria-hidden="true">&mdash;</span>
-							<span class="visually-hidden">demissão em</span>
-							<time datetime="{{>~iso(dismissalDate)}}" title="Data de demissão">{{>~date(dismissalDate)}}</time>
-						</small>
-					{{/if}}
+					<time datetime="{{>~iso(admissionDate)}}" title="Data de admissão">{{>~date(admissionDate)}}</time>
+					<div class="small text-body-secondary">
+						<!-- tenure is an extra: hidden below 768px, together with its separator -->
+						<span class="d-none d-md-inline">{{>~tenure(admissionDate, dismissalDate)}}{{if dismissalDate}} &middot;{{/if}}</span>
+						{{if dismissalDate}}
+							até <time datetime="{{>~iso(dismissalDate)}}" title="Data de demissão">{{>~date(dismissalDate)}}</time>
+						{{/if}}
+					</div>
 				</td>
-				<td>{{>workStart}}&nbsp;&mdash;&nbsp;{{>workEnd}}</td>
+				<td class="d-none d-md-table-cell">
+					{{>workStart}}&nbsp;&mdash;&nbsp;{{>workEnd}}
+					<div class="small text-body-secondary">{{>~hours(workStart, workEnd)}}</div>
+				</td>
         <td>{{>closingPeriodicity}}</td>
 				<td class="text-end">
-					<div class="dropdown">
-						<button type="button" class="btn btn-sm btn-link text-secondary"
-										data-bs-toggle="dropdown" aria-expanded="false" aria-label="Ações">
-							<i class="bi bi-three-dots-vertical"></i>
-						</button>
-						<ul class="dropdown-menu dropdown-menu-end">
-							<li><a class="dropdown-item btn-edit" href="#editar/{{>_id}}"><i class="bi bi-pencil me-2"></i>Editar</a></li>
-							<li><hr class="dropdown-divider"></li>
-							<li><a class="dropdown-item text-danger btn-delete" href="javascript:void(0)"><i class="bi bi-trash me-2"></i>Excluir</a></li>
-						</ul>
-					</div>
+					<button type="button" class="btn btn-sm btn-outline-danger border-0 btn-delete" title="Excluir" aria-label="Excluir">
+						<i class="bi bi-trash"></i>
+					</button>
 				</td>
       </tr>
     </script>
@@ -138,7 +139,8 @@
 		</script>
 
 		<!-- Create/edit confirmation (spec 3.1, 3.3): opens after the form data passed validation -->
-		<div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmModalTitle" aria-hidden="true">
+		<!-- No outside click or Esc: the only ways out are Voltar (back to the form) or Confirmar -->
+		<div class="modal fade" id="confirmModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="confirmModalTitle" aria-hidden="true">
 			<div class="modal-dialog modal-dialog-centered">
 				<div class="modal-content">
 					<div class="modal-body" id="confirm-content"></div>
@@ -193,7 +195,8 @@
 			</div>
 		</div>
 
-		<div class="modal fade" id="employeeModal" tabindex="-1" aria-labelledby="employeeModalTitle" aria-hidden="true">
+		<!-- Static backdrop: a click outside would discard what was typed; Esc still closes -->
+		<div class="modal fade" id="employeeModal" data-bs-backdrop="static" tabindex="-1" aria-labelledby="employeeModalTitle" aria-hidden="true">
 			<div class="modal-dialog modal-dialog-centered">
 				<form class="modal-content" id="employeeForm" novalidate></form>
 			</div>
@@ -265,6 +268,7 @@
 
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/4.1.0/jquery.min.js" integrity="sha512-LAwtVcZXPhBWVFQr9JK27ozsjKIZWJ6Y811gxInOV82L55pvK12upCcTye8dhlVJ5iIllnd4LO0zq9Ue80vxbQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.31.0/moment.min.js" integrity="sha512-iJIt5wigccZYA4F3G8kWt8H0r43JDWpvBweaGct6QsveuU4zmyP6VX2EXMfSfA/Z80b1PfHUNLioFfY1Z55cCg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.31.0/locale/pt-br.min.js" integrity="sha512-08NainlOLPUMJ1fMui/4iuVhCg20KuX6LYqw4+m1QBtCWnWYplQaspZDb+5R9t5n9GPkZM9xaA/Ej3rfr73joQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/jsrender/1.2.0/jsrender.min.js" integrity="sha512-3bgc5gaHHHNrLxckMntu0OD/1TjiYFyGVISGReJ96DXbHE4MIOI8Nt9kWWh+UkOf4bZAurLIInKs/01DpWG+DA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/Faker/3.1.0/locales/pt_BR/faker.pt_BR.min.js" integrity="sha512-TDZkBmQc9HdUSOddk6cAZlBpSORHKAkJQTwMkrARJagDqlEJWa3hc4oYzZD39lnm2CCXTQgEVZY3EZlBpIfeWQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
