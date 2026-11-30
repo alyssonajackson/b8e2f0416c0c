@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="pt-br">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Funcionários</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+		<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
+  </head>
+  <body>
+
+
+		<div class="container py-5">
+
+			<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+				<h1 class="mb-0">Funcionários</h1>
+
+				<div class="d-flex gap-2">
+					<div class="btn-group">
+						<button type="button" class="btn btn-outline-secondary" id="btn-import-csv">
+							<i class="bi bi-upload me-1"></i>Importar CSV
+						</button>
+						<button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split"
+						        data-bs-toggle="dropdown" aria-expanded="false">
+							<span class="visually-hidden">Baixar modelo ou CSV de exemplo</span>
+						</button>
+						<ul class="dropdown-menu dropdown-menu-end">
+							<li><button type="button" class="dropdown-item btn-fake-csv" data-count="0"><i class="bi bi-download me-2"></i>Modelo em branco</button></li>
+							<li><hr class="dropdown-divider"></li>
+							<li><h6 class="dropdown-header">Dados fictícios</h6></li>
+							<li><button type="button" class="dropdown-item btn-fake-csv" data-count="5"><i class="bi bi-download me-2"></i>5 linhas</button></li>
+							<li><button type="button" class="dropdown-item btn-fake-csv" data-count="10"><i class="bi bi-download me-2"></i>10 linhas</button></li>
+							<li><button type="button" class="dropdown-item btn-fake-csv" data-count="50"><i class="bi bi-download me-2"></i>50 linhas</button></li>
+						</ul>
+					</div>
+
+					<button type="button" class="btn btn-primary btn-new">
+						<i class="bi bi-plus-lg me-1"></i>Novo funcionário
+					</button>
+				</div>
+			</div>
+
+			<!-- Hidden file input: opened by #btn-import-csv (import.js) -->
+			<form id="import-form" class="d-none">
+				<input type="file" name="file" accept=".csv,text/csv" aria-label="Arquivo CSV">
+			</form>
+
+			<div id="import-result"></div>
+
+      <div class="position-relative">
+        <table class="table">
+          <thead>
+            <tr>
+              <th><button type="button" class="btn btn-link p-0 text-reset text-decoration-none fw-bold btn-sort" data-sort="name">Nome<i class="bi ms-1 bi-chevron-expand text-body-tertiary"></i></button></th>
+              <th><button type="button" class="btn btn-link p-0 text-reset text-decoration-none fw-bold btn-sort" data-sort="admissionDate">Permanência<i class="bi ms-1 bi-caret-up-fill"></i></button></th>
+              <th>Expediente</th>
+              <th>Fechamento</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="employees-tbody">
+            <tr><td colspan="5" class="text-center text-body-secondary">Carregando...</td></tr>
+          </tbody>
+        </table>
+
+        <!-- Busy overlay: shown by app.js while AJAX requests run -->
+        <div id="list-busy" class="d-none position-absolute top-0 start-0 w-100 h-100 align-items-center justify-content-center bg-body bg-opacity-75">
+          <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Carregando...</span>
+          </div>
+        </div>
+      </div>
+
+		</div>
+
+    <script id="tmpl-employee-row" type="text/x-jsrender">
+      <tr data-id="{{>_id}}" data-name="{{>name}}">
+				<td>
+					{{>name}}
+					{{if dismissalDate}}
+						<span class="badge rounded-pill bg-danger-subtle text-danger-emphasis ms-1">Desligado</span>
+					{{/if}}
+				</td>
+				<td>
+					<time datetime="{{>~iso(admissionDate)}}">{{>~date(admissionDate)}}</time>
+					{{if dismissalDate}}
+						<small class="text-secondary">
+							<span aria-hidden="true">&mdash;</span>
+							<span class="visually-hidden">demissão em</span>
+							<time datetime="{{>~iso(dismissalDate)}}" title="Data de demissão">{{>~date(dismissalDate)}}</time>
+						</small>
+					{{/if}}
+				</td>
+				<td>{{>workStart}}&nbsp;&mdash;&nbsp;{{>workEnd}}</td>
+        <td>{{>closingPeriodicity}}</td>
+				<td class="text-end">
+					<div class="dropdown">
+						<button type="button" class="btn btn-sm btn-link text-secondary"
+										data-bs-toggle="dropdown" aria-expanded="false" aria-label="Ações">
+							<i class="bi bi-three-dots-vertical"></i>
+						</button>
+						<ul class="dropdown-menu dropdown-menu-end">
+							<li><a class="dropdown-item btn-edit" href="javascript:void(0)"><i class="bi bi-pencil me-2"></i>Editar</a></li>
+							<li><hr class="dropdown-divider"></li>
+							<li><a class="dropdown-item text-danger btn-delete" href="javascript:void(0)"><i class="bi bi-trash me-2"></i>Excluir</a></li>
+						</ul>
+					</div>
+				</td>
+      </tr>
+    </script>
+
+		<script id="tmpl-employees-empty" type="text/x-jsrender">
+			<tr>
+				<td colspan="5" class="text-center py-5">
+					<i class="bi bi-people fs-1 text-body-secondary d-block mb-2"></i>
+					<p class="mb-1 fw-semibold">Nenhum funcionário cadastrado</p>
+					<p class="text-body-secondary mb-3">Cadastre o primeiro ou importe um arquivo CSV.</p>
+					<button type="button" class="btn btn-primary btn-new"><i class="bi bi-plus-lg me-1"></i>Novo funcionário</button>
+					<p class="small text-body-secondary mt-4 mb-0">
+						Só quer testar?
+						<button type="button" class="btn btn-link btn-sm p-0 align-baseline btn-fake-csv" data-count="10">Baixe um CSV de exemplo</button>
+						com 10 funcionários fictícios e use "Importar CSV".
+					</p>
+				</td>
+			</tr>
+		</script>
+
+		<script id="tmpl-import-result" type="text/x-jsrender">
+			<div class="alert {{if rows || error}}alert-danger{{else}}alert-success{{/if}} alert-dismissible" role="alert">
+				{{>message}}
+				{{if rows}}
+					<ul class="mb-0 mt-2">
+						{{for rows}}<li>Linha {{>linha}}: {{>erros.join(' ')}}</li>{{/for}}
+					</ul>
+				{{/if}}
+				<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+			</div>
+		</script>
+
+		<!-- Delete confirmation (spec 3.4): app.js fills the name and the target id -->
+		<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalTitle" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered modal-sm">
+				<div class="modal-content">
+					<div class="modal-body">
+						<h2 class="h5 mb-3" id="deleteModalTitle">Excluir funcionário?</h2>
+						<p class="mb-0"><strong id="delete-name"></strong> será excluído permanentemente.</p>
+					</div>
+					<div class="modal-footer border-0 pt-0">
+						<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="delete-cancel">Cancelar</button>
+						<button type="button" class="btn btn-danger" id="delete-confirm">Excluir</button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="modal fade" id="employeeModal" tabindex="-1" aria-labelledby="employeeModalTitle" aria-hidden="true">
+			<div class="modal-dialog modal-dialog-centered">
+				<form class="modal-content" id="employeeForm" novalidate></form>
+			</div>
+		</div>
+
+		<script id="tmpl-employee-form" type="text/x-jsrender">
+			<div class="modal-header">
+				<h2 class="modal-title h5" id="employeeModalTitle">
+					{{if _id}}Editar funcionário{{else}}Novo funcionário{{/if}}
+				</h2>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+			</div>
+
+			<div class="modal-body">
+				<div class="alert alert-danger d-none" id="f-error" role="alert"></div>
+				<input type="hidden" name="id" value="{{>_id}}">
+
+				<div class="mb-3">
+					<label for="f-name" class="form-label">Nome</label>
+					<input type="text" class="form-control" id="f-name" name="name" value="{{>name}}" required>
+					<div class="invalid-feedback" data-error-for="name"></div>
+				</div>
+
+				<div class="row g-3">
+					<div class="col-sm-6">
+						<label for="f-admission" class="form-label">Admissão</label>
+						<input type="date" class="form-control" id="f-admission" name="admissionDate" value="{{>~iso(admissionDate)}}" required>
+						<div class="invalid-feedback" data-error-for="admissionDate"></div>
+					</div>
+					<div class="col-sm-6">
+						<label for="f-dismissal" class="form-label">Demissão <span class="text-body-secondary">(opcional)</span></label>
+						<input type="date" class="form-control" id="f-dismissal" name="dismissalDate" value="{{>~iso(dismissalDate)}}">
+						<div class="invalid-feedback" data-error-for="dismissalDate"></div>
+					</div>
+				</div>
+				<div class="form-text mb-3" id="f-days" aria-live="polite"></div>
+
+				<div class="row g-3">
+					<div class="col-sm-6">
+						<label for="f-start" class="form-label">Início do expediente</label>
+						<input type="time" class="form-control" id="f-start" name="workStart" value="{{>workStart}}" required>
+						<div class="invalid-feedback" data-error-for="workStart"></div>
+					</div>
+					<div class="col-sm-6">
+						<label for="f-end" class="form-label">Fim do expediente</label>
+						<input type="time" class="form-control" id="f-end" name="workEnd" value="{{>workEnd}}" required>
+						<div class="invalid-feedback" data-error-for="workEnd"></div>
+					</div>
+				</div>
+				<div class="form-text mb-3" id="f-hours" aria-live="polite"></div>
+
+				<div>
+					<label for="f-periodicity" class="form-label">Periodicidade do fechamento</label>
+					<select class="form-select" id="f-periodicity" name="closingPeriodicity" required>
+						<option value="">Selecione...</option>
+						{{for ~periodicities}}
+							<option {{if #data === ~root.closingPeriodicity}}selected{{/if}}>{{>#data}}</option>
+						{{/for}}
+					</select>
+					<div class="invalid-feedback" data-error-for="closingPeriodicity"></div>
+				</div>
+			</div>
+
+			<div class="modal-footer">
+				<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+				<button type="submit" class="btn btn-primary">{{if _id}}Salvar alterações{{else}}Cadastrar{{/if}}</button>
+			</div>
+		</script>
+
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/4.1.0/jquery.min.js" integrity="sha512-LAwtVcZXPhBWVFQr9JK27ozsjKIZWJ6Y811gxInOV82L55pvK12upCcTye8dhlVJ5iIllnd4LO0zq9Ue80vxbQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.31.0/moment.min.js" integrity="sha512-iJIt5wigccZYA4F3G8kWt8H0r43JDWpvBweaGct6QsveuU4zmyP6VX2EXMfSfA/Z80b1PfHUNLioFfY1Z55cCg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/jsrender/1.2.0/jsrender.min.js" integrity="sha512-3bgc5gaHHHNrLxckMntu0OD/1TjiYFyGVISGReJ96DXbHE4MIOI8Nt9kWWh+UkOf4bZAurLIInKs/01DpWG+DA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/Faker/3.1.0/locales/pt_BR/faker.pt_BR.min.js" integrity="sha512-TDZkBmQc9HdUSOddk6cAZlBpSORHKAkJQTwMkrARJagDqlEJWa3hc4oYzZD39lnm2CCXTQgEVZY3EZlBpIfeWQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="/meta.js"></script>
+    <script src="/js/jsrender-ext.js"></script>
+    <script src="/js/app.js"></script>
+    <script src="/js/import.js"></script>
+    <script src="/js/sampledata.js"></script>
+  </body>
+</html>
