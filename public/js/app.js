@@ -14,6 +14,7 @@ const sort = { sort: 'admissionDate', dir: 'asc' };   // sent to the API by load
 const loadList = function () {
   return $.getJSON('/api/employees', sort).done(function (data) {
     tbody.html(data.length ? rowTmpl.render(data) : emptyTmpl.render());
+    $('#employee-count').text(data.length || '');   // empty = hidden
   });
 };
 
@@ -75,12 +76,8 @@ const updateCalcs = function () {
 
   const start = field('workStart').val();
   const end = field('workEnd').val();
-  let hoursText = '';
-  if (start && end) {
-    const mins = moment(end, 'HH:mm').diff(moment(start, 'HH:mm'), 'minutes');
-    if (mins >= 0) hoursText = 'Horas por dia: ' + Math.floor(mins / 60) + 'h ' + String(mins % 60).padStart(2, '0') + 'min';
-  }
-  $('#f-hours').text(hoursText);
+  const hours = (start && end) ? workDuration(start, end) : '';   // from jsrender-ext.js
+  $('#f-hours').text(hours ? 'Horas por dia: ' + hours : '');
 };
 $form.on('input change', 'input', updateCalcs);
 
